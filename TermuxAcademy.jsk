@@ -1,0 +1,1023 @@
+import React, { useState, useRef, useEffect, createContext, useContext } from "react";
+import {
+  BookOpen, TerminalSquare, User, Flame, Gem, Heart, Lock, Check, X,
+  ChevronLeft, Trophy, Star, Play, Shield, Code2, MonitorPlay,
+  RotateCcw, Sparkles, Sun, Moon, Volume2, Mail, ArrowRight,
+  Youtube, Wrench, KeyRound, ClipboardList, ShieldAlert, Save, Loader2, ChevronDown, ChevronUp, Github
+} from "lucide-react";
+
+/* ------------------------------------------------------------------ */
+/*  FONTS                                                              */
+/* ------------------------------------------------------------------ */
+const FontImport = () => (
+  <style>{`
+    @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+    .font-display { font-family: 'Baloo 2', system-ui, sans-serif; }
+    .font-body { font-family: 'Nunito', system-ui, sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    @keyframes pulseRing { 0% { box-shadow: 0 0 0 0 rgba(51,209,122,0.55); } 70% { box-shadow: 0 0 0 14px rgba(51,209,122,0); } 100% { box-shadow: 0 0 0 0 rgba(51,209,122,0); } }
+    .pulse-node { animation: pulseRing 2s infinite; }
+    @keyframes popIn { 0% { transform: scale(0.85); opacity:0; } 100% { transform: scale(1); opacity:1; } }
+    .pop-in { animation: popIn 0.25s ease-out; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background:#D8D6CC; border-radius:8px; }
+  `}</style>
+);
+
+/* ------------------------------------------------------------------ */
+/*  THEME                                                               */
+/* ------------------------------------------------------------------ */
+const PALETTE = {
+  light: { bg: "#FAFAF7", card: "#FFFFFF", border: "#ECEAE0", text: "#1B1F23", subtext: "#8A8779", inputBg: "#FFFFFF", navBg: "#FFFFFF" },
+  dark: { bg: "#14171C", card: "#1E222A", border: "#2A2F3A", text: "#F2F1E9", subtext: "#9B98A8", inputBg: "#242833", navBg: "#1A1D24" },
+};
+const ThemeContext = createContext(null);
+const useTheme = () => useContext(ThemeContext);
+
+/* ------------------------------------------------------------------ */
+/*  TEXT TO SPEECH                                                     */
+/* ------------------------------------------------------------------ */
+function speak(text) {
+  try {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "es-ES";
+    u.rate = 0.95;
+    const voices = window.speechSynthesis.getVoices();
+    const esVoice = voices.find(v => v.lang?.startsWith("es"));
+    if (esVoice) u.voice = esVoice;
+    window.speechSynthesis.speak(u);
+  } catch (e) { /* speech synthesis unavailable */ }
+}
+const SpeakButton = ({ text, color }) => (
+  <button
+    onClick={() => speak(text)}
+    aria-label="Escuchar pregunta"
+    className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 active:scale-90 transition-transform"
+    style={{ backgroundColor: color + "22" }}
+  >
+    <Volume2 size={18} color={color} />
+  </button>
+);
+
+/* ------------------------------------------------------------------ */
+/*  AVATARS                                                             */
+/* ------------------------------------------------------------------ */
+const AVATARS = ["🦊", "🐱", "🐼", "🐸", "🤖", "👾", "🦉", "🐧", "🐨", "🦁", "🐵", "🐲"];
+
+/* ------------------------------------------------------------------ */
+/*  VIDEO RESOURCES (real public YouTube videos, embedded)             */
+/* ------------------------------------------------------------------ */
+const COURSE_VIDEOS = {
+  termux: [
+    { id: "MBmkL_NYzI0", title: "Curso de Termux desde cero" },
+    { id: "lbuLRatitEk", title: "¿Qué es Termux y cómo usarlo?" },
+  ],
+  ihaklab: [
+    { id: "1ghgEonP6XE", title: "Introducción a la ciberseguridad" },
+    { id: "8aAVZh2yPUM", title: "Curso de ciberseguridad para principiantes" },
+  ],
+  gamedev: [
+    { id: "u9RtOxsj8zA", title: "Condicionales, bucles y arrays en JS" },
+    { id: "cKPN55TqM8c", title: "Condicionales y bucles explicados" },
+  ],
+  linuxsim: [
+    { id: "wYH-jehSPn0", title: "Comandos principales de la terminal Linux" },
+    { id: "eTo43qkijTo", title: "Comandos básicos en Linux" },
+  ],
+};
+
+/* ------------------------------------------------------------------ */
+/*  TOOL PHOTOS (openly licensed images via Wikimedia Commons)         */
+/* ------------------------------------------------------------------ */
+const WM = (file) => `https://commons.wikimedia.org/wiki/Special:FilePath/${file}`;
+const COURSE_TOOLS = {
+  termux: [
+    { src: WM("Android_robot.svg"), alt: "Robot de Android", caption: "Android" },
+    { src: WM("Tux.svg"), alt: "Tux, la mascota de Linux", caption: "Linux / Tux" },
+  ],
+  ihaklab: [
+    { src: WM("Padlock.svg"), alt: "Candado de seguridad", caption: "Seguridad digital" },
+    { src: WM("Tux.svg"), alt: "Tux, la mascota de Linux", caption: "Sistemas Linux" },
+  ],
+  gamedev: [
+    { src: WM("Unofficial_JavaScript_logo.svg"), alt: "Logo de JavaScript", caption: "JavaScript" },
+    { src: WM("Python-logo-notext.svg"), alt: "Logo de Python", caption: "Python" },
+  ],
+  linuxsim: [
+    { src: WM("Tux.svg"), alt: "Tux, la mascota de Linux", caption: "Terminal Linux" },
+    { src: WM("Android_robot.svg"), alt: "Robot de Android", caption: "Android" },
+  ],
+};
+
+/* ------------------------------------------------------------------ */
+/*  COURSE DATA                                                        */
+/* ------------------------------------------------------------------ */
+const COURSES = [
+  {
+    id: "termux", title: "Termux", tagline: "La terminal Linux en tu Android", color: "#33D17A", Icon: TerminalSquare,
+    lessons: [
+      { id: "t1", title: "¿Qué es Termux?", exercises: [
+        { type: "mcq", q: "¿Qué es Termux?", options: ["Un emulador de terminal Linux para Android", "Un antivirus para el móvil", "Una red social", "Un editor de fotos"], answer: 0 },
+        { type: "mcq", q: "¿Termux necesita el teléfono con root para funcionar?", options: ["No, funciona perfectamente sin root", "Sí, siempre es obligatorio", "Solo en tablets", "Solo si tienes iPhone"], answer: 0 },
+        { type: "type", q: "Escribe el comando para ver en qué carpeta te encuentras", answers: ["pwd"], hint: "Son 3 letras: print working directory" },
+      ]},
+      { id: "t2", title: "Explorando archivos", exercises: [
+        { type: "type", q: "Comando para listar los archivos de la carpeta actual", answers: ["ls"] },
+        { type: "type", q: "Comando para moverte a otra carpeta", answers: ["cd"] },
+        { type: "mcq", q: "¿Qué comando crea una carpeta nueva?", options: ["mkdir", "touch", "rm", "cat"], answer: 0 },
+        { type: "type", q: "Comando para crear un archivo vacío llamado 'nota.txt'", answers: ["touch nota.txt"] },
+      ]},
+      { id: "t3", title: "Paquetes con pkg", exercises: [
+        { type: "type", q: "Comando para actualizar la lista de paquetes disponibles", answers: ["pkg update"] },
+        { type: "type", q: "Comando para instalar el paquete 'python'", answers: ["pkg install python"] },
+        { type: "mcq", q: "¿Qué hace 'pkg upgrade'?", options: ["Actualiza los paquetes ya instalados a su última versión", "Borra todos los paquetes", "Reinicia el teléfono", "Cambia el idioma de Termux"], answer: 0 },
+      ]},
+      { id: "t4", title: "Permisos y almacenamiento", exercises: [
+        { type: "mcq", q: "¿Qué comando da acceso a Termux al almacenamiento del teléfono?", options: ["termux-setup-storage", "pkg install storage", "cd storage", "ls /storage/access"], answer: 0 },
+        { type: "type", q: "Comando para ver qué usuario eres dentro de Termux", answers: ["whoami"] },
+      ]},
+      { id: "t5", title: "Scripts en Bash", exercises: [
+        { type: "mcq", q: "¿Qué extensión suelen llevar los scripts de Bash?", options: [".sh", ".exe", ".onlybash", ".py"], answer: 0 },
+        { type: "type", q: "Escribe la línea 'shebang' típica al inicio de un script bash", answers: ["#!/bin/bash", "#!/bin/sh"] },
+      ]},
+    ],
+  },
+  {
+    id: "ihaklab", title: "Termux + i-Haklab", tagline: "Fundamentos de ciberseguridad ética", color: "#7C5CFF", Icon: Shield,
+    lessons: [
+      { id: "h1", title: "Ciberseguridad ética", exercises: [
+        { type: "mcq", q: "¿Qué es el hacking ético?", options: ["Probar la seguridad de un sistema con permiso, para mejorarla", "Atacar sistemas sin permiso", "Robar contraseñas ajenas", "Crear virus informáticos"], answer: 0 },
+        { type: "mcq", q: "¿Qué es imprescindible antes de auditar cualquier sistema?", options: ["Autorización explícita y por escrito", "Nada, cualquiera puede hacerlo", "Tener Termux instalado", "Usar una VPN gratuita"], answer: 0 },
+      ]},
+      { id: "h2", title: "Redes básicas", exercises: [
+        { type: "mcq", q: "¿Qué es una dirección IP?", options: ["Un identificador único de un dispositivo en una red", "Un tipo de virus", "Un archivo de configuración de Termux", "Un comando de Linux"], answer: 0 },
+        { type: "type", q: "¿Cuántos octetos tiene una dirección IPv4? (solo el número)", answers: ["4", "cuatro"] },
+        { type: "mcq", q: "¿Qué protocolo se usa para navegar webs de forma cifrada?", options: ["HTTPS", "FTP", "SMTP", "ARP"], answer: 0 },
+      ]},
+      { id: "h3", title: "Buenas prácticas", exercises: [
+        { type: "mcq", q: "¿Cuál es una buena práctica de seguridad?", options: ["Usar contraseñas únicas y verificación en dos pasos", "Reutilizar la misma contraseña en todo", "Compartir tus credenciales con amigos", "Desactivar todas las actualizaciones"], answer: 0 },
+        { type: "mcq", q: "¿Qué es el 'phishing'?", options: ["Un engaño que suplanta algo confiable para robar datos", "Un lenguaje de programación", "Una herramienta oficial de Termux", "Un tipo de red wifi"], answer: 0 },
+      ]},
+      { id: "h4", title: "Ética y legalidad", exercises: [
+        { type: "mcq", q: "Acceder a un sistema ajeno sin permiso, 'solo para mirar', es:", options: ["Ilegal en la mayoría de países", "Totalmente legal", "Solo mal visto, nada más", "Recomendado para practicar"], answer: 0 },
+        { type: "mcq", q: "¿Qué certificaciones son reconocidas en hacking ético profesional?", options: ["OSCP / CEH", "Photoshop CC", "Excel Experto", "Word Master"], answer: 0 },
+      ]},
+    ],
+  },
+  {
+    id: "gamedev", title: "Programación en modo juego", tagline: "Lógica de programación, nivel a nivel", color: "#FF9600", Icon: Code2,
+    lessons: [
+      { id: "g1", title: "Variables", exercises: [
+        { type: "mcq", q: "¿Qué guarda una variable?", options: ["Un valor que se puede usar y cambiar", "Solo texto sin sentido", "Nada, es decorativa", "Un archivo del sistema"], answer: 0 },
+        { type: "type", q: "En JavaScript, palabra clave para declarar una variable moderna", answers: ["let", "const"] },
+      ]},
+      { id: "g2", title: "Condicionales", exercises: [
+        { type: "mcq", q: "¿Qué hace una instrucción 'if'?", options: ["Ejecuta código solo si se cumple una condición", "Repite código sin parar", "Guarda datos en disco", "Borra todas las variables"], answer: 0 },
+        { type: "mcq", q: "if (5 > 3) { ... } ¿Se ejecuta el bloque?", options: ["Sí, porque 5 es mayor que 3", "No, nunca"], answer: 0 },
+      ]},
+      { id: "g3", title: "Bucles", exercises: [
+        { type: "mcq", q: "¿Para qué sirve un bucle 'for'?", options: ["Para repetir una acción varias veces", "Para definir una función", "Para guardar un archivo", "Para conectar a internet"], answer: 0 },
+        { type: "type", q: "Palabra clave para un bucle en JavaScript (una palabra)", answers: ["for", "while"] },
+      ]},
+      { id: "g4", title: "Funciones", exercises: [
+        { type: "mcq", q: "¿Qué es una función?", options: ["Un bloque de código reutilizable", "Un tipo especial de variable", "Un error del programa", "Un archivo de texto"], answer: 0 },
+        { type: "type", q: "Palabra clave para declarar una función en JavaScript", answers: ["function"] },
+      ]},
+      { id: "g5", title: "Arrays", exercises: [
+        { type: "mcq", q: "¿Qué es un array?", options: ["Una lista ordenada de valores", "Un solo número suelto", "Una función especial", "Un comando de terminal"], answer: 0 },
+        { type: "type", q: "¿Cómo se accede al primer elemento de un array llamado 'lista'?", answers: ["lista[0]"] },
+      ]},
+    ],
+  },
+  {
+    id: "linuxsim", title: "Simulador de terminal Linux", tagline: "Escribe comandos reales y mira qué pasa", color: "#00B8D9", Icon: MonitorPlay, isTerminalCourse: true,
+  },
+];
+
+/* ------------------------------------------------------------------ */
+/*  TERMINAL SIMULATOR — virtual filesystem                            */
+/* ------------------------------------------------------------------ */
+const makeInitialFS = () => ({
+  type: "dir",
+  children: {
+    proyectos: { type: "dir", children: {} },
+    "notas.txt": { type: "file", content: "¡Bienvenido a la Academia! Este es tu primer archivo." },
+  },
+});
+function getNode(fs, pathArr) {
+  let node = fs;
+  for (const seg of pathArr) {
+    if (!node || node.type !== "dir" || !node.children[seg]) return null;
+    node = node.children[seg];
+  }
+  return node;
+}
+const MISSIONS = [
+  { id: 1, desc: "Crea una carpeta llamada practica", check: (fs) => !!getNode(fs, [])?.children?.practica },
+  { id: 2, desc: "Entra en la carpeta practica", check: (fs, cwd) => cwd.length === 1 && cwd[0] === "practica" },
+  { id: 3, desc: "Crea un archivo llamado hola.txt", check: (fs, cwd) => !!getNode(fs, cwd)?.children?.["hola.txt"] },
+  { id: 4, desc: "Escribe texto dentro con: echo Hola Termux > hola.txt", check: (fs, cwd) => (getNode(fs, cwd)?.children?.["hola.txt"]?.content || "").trim().length > 0 },
+  { id: 5, desc: "Vuelve a la carpeta anterior con cd ..", check: (fs, cwd) => cwd.length === 0 },
+];
+function runCommand(raw, fs, cwd, history) {
+  const trimmed = raw.trim();
+  const output = [];
+  let newFs = fs; let newCwd = cwd;
+  if (!trimmed) return { output, newFs, newCwd };
+  const parts = trimmed.split(" ").filter(Boolean);
+  const cmd = parts[0]; const args = parts.slice(1);
+  const cloneFS = () => JSON.parse(JSON.stringify(fs));
+  switch (cmd) {
+    case "help": output.push({ t: "out", text: "Comandos disponibles: ls, cd, pwd, mkdir, touch, cat, echo, rm, whoami, date, neofetch, pkg, history, clear" }); break;
+    case "pwd": output.push({ t: "out", text: "/data/data/com.termux/files" + (cwd.length ? "/" + cwd.join("/") : "") }); break;
+    case "whoami": output.push({ t: "out", text: "u0_a123 (termux)" }); break;
+    case "date": output.push({ t: "out", text: new Date().toString() }); break;
+    case "history": output.push({ t: "out", text: history.length ? history.join("\n") : "(sin historial todavía)" }); break;
+    case "neofetch": output.push({ t: "out", text: "termux@android\n---------------\nOS: Android (Termux)\nShell: bash 5.2\nTerminal: Termux Academy\nCPU: ARM64" }); break;
+    case "ls": {
+      const target = args[0] ? [...cwd, ...args[0].split("/").filter(Boolean)] : cwd;
+      const node = getNode(fs, target);
+      if (!node || node.type !== "dir") { output.push({ t: "err", text: `ls: no se puede acceder a '${args[0] || ""}': no existe` }); break; }
+      const names = Object.keys(node.children);
+      output.push({ t: "out", text: names.length ? names.map(n => node.children[n].type === "dir" ? n + "/" : n).join("   ") : "(carpeta vacía)" });
+      break;
+    }
+    case "cd": {
+      if (!args[0] || args[0] === "~") { newCwd = []; break; }
+      if (args[0] === "..") { newCwd = cwd.slice(0, -1); break; }
+      const segs = args[0].split("/").filter(Boolean);
+      let cursor = cwd.length ? [...cwd] : []; let ok = true;
+      for (const s of segs) {
+        if (s === "..") { cursor = cursor.slice(0, -1); continue; }
+        const node = getNode(fs, [...cursor, s]);
+        if (!node || node.type !== "dir") { ok = false; break; }
+        cursor = [...cursor, s];
+      }
+      if (!ok) output.push({ t: "err", text: `cd: no existe la carpeta '${args[0]}'` }); else newCwd = cursor;
+      break;
+    }
+    case "mkdir": {
+      if (!args[0]) { output.push({ t: "err", text: "mkdir: falta el nombre de la carpeta" }); break; }
+      const fsCopy = cloneFS(); const parent = getNode(fsCopy, cwd);
+      if (!parent) { output.push({ t: "err", text: "mkdir: ruta inválida" }); break; }
+      if (parent.children[args[0]]) { output.push({ t: "err", text: `mkdir: '${args[0]}' ya existe` }); break; }
+      parent.children[args[0]] = { type: "dir", children: {} }; newFs = fsCopy;
+      break;
+    }
+    case "touch": {
+      if (!args[0]) { output.push({ t: "err", text: "touch: falta el nombre del archivo" }); break; }
+      const fsCopy = cloneFS(); const parent = getNode(fsCopy, cwd);
+      if (!parent.children[args[0]]) parent.children[args[0]] = { type: "file", content: "" };
+      newFs = fsCopy;
+      break;
+    }
+    case "cat": {
+      if (!args[0]) { output.push({ t: "err", text: "cat: falta el nombre del archivo" }); break; }
+      const node = getNode(fs, [...cwd, args[0]]);
+      if (!node || node.type !== "file") { output.push({ t: "err", text: `cat: ${args[0]}: no existe` }); break; }
+      output.push({ t: "out", text: node.content || "(archivo vacío)" });
+      break;
+    }
+    case "rm": {
+      if (!args[0]) { output.push({ t: "err", text: "rm: falta el nombre" }); break; }
+      const fsCopy = cloneFS(); const parent = getNode(fsCopy, cwd);
+      if (!parent.children[args[0]]) { output.push({ t: "err", text: `rm: no existe '${args[0]}'` }); break; }
+      delete parent.children[args[0]]; newFs = fsCopy;
+      break;
+    }
+    case "echo": {
+      const joined = args.join(" ");
+      if (joined.includes(">")) {
+        const [textPart, filePart] = joined.split(">").map(s => s.trim());
+        if (!filePart) { output.push({ t: "err", text: "echo: falta el archivo destino" }); break; }
+        const fsCopy = cloneFS(); const parent = getNode(fsCopy, cwd);
+        parent.children[filePart] = { type: "file", content: textPart };
+        newFs = fsCopy;
+      } else { output.push({ t: "out", text: joined }); }
+      break;
+    }
+    case "clear": output.push({ t: "clear" }); break;
+    case "pkg": {
+      if (args[0] === "update") output.push({ t: "out", text: "Obteniendo listas de paquetes...\nHecho. Todo está actualizado." });
+      else if (args[0] === "install" && args[1]) output.push({ t: "out", text: `Instalando ${args[1]}...\nDescargando...\nConfigurando...\n¡${args[1]} instalado correctamente!` });
+      else if (args[0] === "upgrade") output.push({ t: "out", text: "Actualizando paquetes instalados...\nHecho." });
+      else output.push({ t: "err", text: "Uso: pkg update | pkg upgrade | pkg install <paquete>" });
+      break;
+    }
+    default: output.push({ t: "err", text: `bash: ${cmd}: comando no encontrado (escribe 'help')` });
+  }
+  return { output, newFs, newCwd };
+}
+
+/* ------------------------------------------------------------------ */
+/*  AUTH SCREEN (mock — no real OAuth, no password storage/export)     */
+/* ------------------------------------------------------------------ */
+const AuthScreen = ({ onAuth }) => {
+  const { colors, isDark } = useTheme();
+  const [mode, setMode] = useState("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [avatar, setAvatar] = useState(AVATARS[0]);
+
+  const handleEmailSubmit = () => {
+    if (!email.trim() || !password.trim()) return;
+    const displayName = (mode === "signup" && name.trim()) ? name.trim() : email.split("@")[0];
+    setPassword("");
+    onAuth({ name: displayName, avatar, provider: "email" });
+  };
+
+  const socialLogin = (provider) => {
+    const names = { google: "Usuario de Google", facebook: "Usuario de Facebook", github: "Usuario de GitHub" };
+    onAuth({ name: names[provider], avatar, provider });
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col justify-center px-6 py-10" style={{ backgroundColor: colors.bg }}>
+      <div className="w-full max-w-sm mx-auto">
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 rounded-2xl mx-auto mb-3 flex items-center justify-center text-3xl" style={{ backgroundColor: "#33D17A22" }}>💻</div>
+          <h1 className="font-display font-800 text-2xl" style={{ color: colors.text }}>Academia<span style={{ color: "#33D17A" }}>_</span></h1>
+          <p className="font-body text-sm mt-1" style={{ color: colors.subtext }}>Termux, ciberseguridad y programación, jugando</p>
+        </div>
+
+        <div className="mb-5">
+          <div className="font-body text-xs font-700 mb-2 text-center" style={{ color: colors.subtext }}>Elige tu avatar</div>
+          <div className="grid grid-cols-6 gap-2">
+            {AVATARS.map((a) => (
+              <button key={a} onClick={() => setAvatar(a)} className="aspect-square rounded-xl flex items-center justify-center text-xl border-2 transition-all"
+                style={{ borderColor: avatar === a ? "#33D17A" : colors.border, backgroundColor: avatar === a ? "#33D17A22" : colors.card }}>
+                {a}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3 mb-5">
+          <button onClick={() => socialLogin("google")} className="flex items-center justify-center gap-2 py-3 rounded-xl font-display font-700 border-2" style={{ borderColor: colors.border, color: colors.text, backgroundColor: colors.card }}>
+            <span className="text-lg">G</span> Continuar con Google
+          </button>
+          <button onClick={() => socialLogin("facebook")} className="flex items-center justify-center gap-2 py-3 rounded-xl font-display font-700 text-white" style={{ backgroundColor: "#1877F2" }}>
+            <span className="text-lg font-800">f</span> Continuar con Facebook
+          </button>
+          <button onClick={() => socialLogin("github")} className="flex items-center justify-center gap-2 py-3 rounded-xl font-display font-700 text-white" style={{ backgroundColor: isDark ? "#F2F1E9" : "#171515", color: isDark ? "#171515" : "#FFFFFF" }}>
+            <Github size={18} /> Continuar con GitHub
+          </button>
+        </div>
+
+        <div className="flex items-center gap-3 mb-5">
+          <div className="flex-1 h-px" style={{ backgroundColor: colors.border }} />
+          <span className="font-body text-xs" style={{ color: colors.subtext }}>o con tu correo</span>
+          <div className="flex-1 h-px" style={{ backgroundColor: colors.border }} />
+        </div>
+
+        <div className="flex flex-col gap-3">
+          {mode === "signup" && (
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre"
+              className="w-full px-4 py-3 rounded-xl border-2 outline-none font-body"
+              style={{ borderColor: colors.border, backgroundColor: colors.inputBg, color: colors.text }} />
+          )}
+          <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Correo electrónico" type="email"
+            className="w-full px-4 py-3 rounded-xl border-2 outline-none font-body"
+            style={{ borderColor: colors.border, backgroundColor: colors.inputBg, color: colors.text }} />
+          <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Contraseña" type="password"
+            className="w-full px-4 py-3 rounded-xl border-2 outline-none font-body"
+            style={{ borderColor: colors.border, backgroundColor: colors.inputBg, color: colors.text }} />
+          <button onClick={handleEmailSubmit} className="w-full py-3 rounded-xl font-display font-700 text-white flex items-center justify-center gap-2" style={{ backgroundColor: "#33D17A" }}>
+            <Mail size={18} /> {mode === "login" ? "Iniciar sesión" : "Crear cuenta"} <ArrowRight size={16} />
+          </button>
+        </div>
+
+        <button onClick={() => setMode(mode === "login" ? "signup" : "login")} className="w-full text-center mt-4 font-body text-sm font-700" style={{ color: "#33D17A" }}>
+          {mode === "login" ? "¿No tienes cuenta? Crear una" : "¿Ya tienes cuenta? Iniciar sesión"}
+        </button>
+
+        <p className="text-center font-body text-[11px] mt-6 leading-relaxed" style={{ color: colors.subtext }}>
+          Esta es una demo local: los botones de Google/Facebook no se conectan a cuentas reales, y tu contraseña nunca se guarda ni se envía a ningún lado.
+        </p>
+      </div>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/*  TOP STATS / NAV                                                    */
+/* ------------------------------------------------------------------ */
+const StatPill = ({ icon, value, color }) => (
+  <div className="flex items-center gap-1 font-display font-700" style={{ color }}>{icon}<span className="text-sm">{value}</span></div>
+);
+
+const TopStats = ({ streak, gems, hearts, user }) => {
+  const { colors, isDark, toggleTheme } = useTheme();
+  return (
+    <div className="flex items-center justify-between px-4 py-3 backdrop-blur border-b sticky top-0 z-20" style={{ backgroundColor: colors.navBg + "EE", borderColor: colors.border }}>
+      <div className="flex items-center gap-2">
+        <div className="w-8 h-8 rounded-full flex items-center justify-center text-base" style={{ backgroundColor: "#33D17A22" }}>{user?.avatar || "🙂"}</div>
+        <div className="font-display font-800 text-lg tracking-tight" style={{ color: colors.text }}>Academia<span style={{ color: "#33D17A" }}>_</span></div>
+      </div>
+      <div className="flex items-center gap-4">
+        <StatPill icon={<Flame size={18} fill="#FF9600" color="#FF9600" />} value={streak} color="#FF9600" />
+        <StatPill icon={<Gem size={18} fill="#7C5CFF" color="#7C5CFF" />} value={gems} color="#7C5CFF" />
+        <StatPill icon={<Heart size={18} fill={hearts > 0 ? "#FF4B4B" : "none"} color="#FF4B4B" />} value={hearts} color="#FF4B4B" />
+        <button onClick={toggleTheme} className="w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor: colors.border }}>
+          {isDark ? <Sun size={16} color="#FFD54B" /> : <Moon size={16} color="#7C5CFF" />}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const BottomNav = ({ screen, setScreen }) => {
+  const { colors } = useTheme();
+  const items = [{ id: "home", label: "Cursos", icon: BookOpen }, { id: "terminal", label: "Terminal", icon: TerminalSquare }, { id: "profile", label: "Perfil", icon: User }];
+  return (
+    <div className="fixed bottom-0 left-0 right-0 border-t flex justify-around py-2 z-20" style={{ backgroundColor: colors.navBg, borderColor: colors.border }}>
+      {items.map(({ id, label, icon: Icon }) => {
+        const active = screen === id || (id === "home" && (screen === "path" || screen === "lesson"));
+        return (
+          <button key={id} onClick={() => setScreen(id)} className="flex flex-col items-center gap-0.5 px-4 py-1 font-body">
+            <Icon size={22} color={active ? "#33D17A" : colors.subtext} strokeWidth={active ? 2.4 : 2} />
+            <span className="text-[11px] font-700" style={{ color: active ? "#33D17A" : colors.subtext }}>{label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/*  HOME                                                                */
+/* ------------------------------------------------------------------ */
+const CourseCard = ({ course, progress, onOpen }) => {
+  const { colors } = useTheme();
+  const total = course.isTerminalCourse ? MISSIONS.length : course.lessons.length;
+  const done = course.isTerminalCourse ? (progress.missionsDone || 0) : (progress[course.id] ? Object.values(progress[course.id]).filter(Boolean).length : 0);
+  const pct = Math.round((done / total) * 100);
+  const { Icon } = course;
+  return (
+    <button onClick={() => onOpen(course)} className="text-left rounded-2xl p-4 border hover:-translate-y-0.5 transition-all w-full" style={{ backgroundColor: colors.card, borderColor: colors.border }}>
+      <div className="flex items-start gap-3">
+        <div className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: course.color + "22" }}><Icon size={24} color={course.color} /></div>
+        <div className="flex-1 min-w-0">
+          <div className="font-display font-700 text-base leading-tight" style={{ color: colors.text }}>{course.title}</div>
+          <div className="font-body text-sm mt-0.5" style={{ color: colors.subtext }}>{course.tagline}</div>
+        </div>
+      </div>
+      <div className="mt-3">
+        <div className="h-2.5 rounded-full overflow-hidden" style={{ backgroundColor: colors.border }}>
+          <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: course.color }} />
+        </div>
+        <div className="flex justify-between mt-1 font-body text-xs font-700" style={{ color: colors.subtext }}>
+          <span>{done}/{total} completado</span><span>{pct}%</span>
+        </div>
+      </div>
+    </button>
+  );
+};
+
+const HomeScreen = ({ progress, openCourse }) => {
+  const { colors } = useTheme();
+  return (
+    <div className="px-4 py-5 pb-24">
+      <h1 className="font-display font-800 text-2xl mb-1" style={{ color: colors.text }}>Elige tu curso</h1>
+      <p className="font-body mb-5 text-sm" style={{ color: colors.subtext }}>Aprende Termux, ciberseguridad y programación jugando.</p>
+      <div className="flex flex-col gap-3">{COURSES.map((c) => <CourseCard key={c.id} course={c} progress={progress} onOpen={openCourse} />)}</div>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/*  RESOURCES — YouTube videos + tool photos                           */
+/* ------------------------------------------------------------------ */
+const ResourcesSection = ({ course }) => {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const videos = COURSE_VIDEOS[course.id] || [];
+  const tools = COURSE_TOOLS[course.id] || [];
+  return (
+    <div className="mx-4 mt-4 rounded-2xl border overflow-hidden" style={{ backgroundColor: colors.card, borderColor: colors.border }}>
+      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between px-4 py-3">
+        <div className="flex items-center gap-2">
+          <Youtube size={18} color={course.color} />
+          <span className="font-display font-700 text-sm" style={{ color: colors.text }}>Videos y herramientas</span>
+        </div>
+        {open ? <ChevronUp size={18} color={colors.subtext} /> : <ChevronDown size={18} color={colors.subtext} />}
+      </button>
+      {open && (
+        <div className="px-4 pb-4">
+          <div className="font-body text-xs font-700 mb-2" style={{ color: colors.subtext }}>Videos recomendados</div>
+          <div className="flex flex-col gap-3 mb-4">
+            {videos.map(v => (
+              <div key={v.id}>
+                <div className="rounded-xl overflow-hidden aspect-video">
+                  <iframe
+                    className="w-full h-full"
+                    src={`https://www.youtube.com/embed/${v.id}`}
+                    title={v.title}
+                    loading="lazy"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+                <div className="font-body text-xs mt-1" style={{ color: colors.subtext }}>{v.title}</div>
+              </div>
+            ))}
+          </div>
+          <div className="font-body text-xs font-700 mb-2" style={{ color: colors.subtext }}>Herramientas del curso</div>
+          <div className="flex gap-3">
+            {tools.map((t, i) => (
+              <div key={i} className="flex flex-col items-center gap-1">
+                <div className="w-16 h-16 rounded-xl flex items-center justify-center p-3" style={{ backgroundColor: colors.border }}>
+                  <img src={t.src} alt={t.alt} className="max-w-full max-h-full object-contain" />
+                </div>
+                <span className="font-body text-[10px]" style={{ color: colors.subtext }}>{t.caption}</span>
+              </div>
+            ))}
+          </div>
+          <div className="font-body text-[10px] mt-3" style={{ color: colors.subtext }}>Imágenes: Wikimedia Commons (licencias libres).</div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/*  PATH SCREEN                                                        */
+/* ------------------------------------------------------------------ */
+const PathScreen = ({ course, progress, onBack, onOpenLesson }) => {
+  const { colors } = useTheme();
+  const courseProgress = progress[course.id] || {};
+  return (
+    <div className="pb-24">
+      <div className="px-4 py-4 flex items-center gap-3 sticky top-[57px] backdrop-blur z-10 border-b" style={{ backgroundColor: colors.bg + "F5", borderColor: colors.border }}>
+        <button onClick={onBack} className="p-1"><ChevronLeft size={22} color={colors.text} /></button>
+        <div><div className="font-display font-700" style={{ color: colors.text }}>{course.title}</div><div className="font-body text-xs" style={{ color: colors.subtext }}>{course.tagline}</div></div>
+      </div>
+      <ResourcesSection course={course} />
+      <div className="flex flex-col items-center py-8 gap-2">
+        {course.lessons.map((lesson, i) => {
+          const done = !!courseProgress[lesson.id];
+          const prevDone = i === 0 || !!courseProgress[course.lessons[i - 1].id];
+          const locked = !prevDone && !done;
+          const current = !done && prevDone;
+          const align = i % 2 === 0 ? "self-center" : i % 3 === 0 ? "self-start ml-10" : "self-end mr-10";
+          return (
+            <div key={lesson.id} className={`flex flex-col items-center ${align}`}>
+              <button disabled={locked} onClick={() => !locked && onOpenLesson(lesson)}
+                className={`w-16 h-16 rounded-full flex items-center justify-center shadow-[0_5px_0_rgba(0,0,0,0.15)] active:shadow-none active:translate-y-1 transition-all ${current ? "pulse-node" : ""}`}
+                style={{ backgroundColor: locked ? colors.border : course.color }}>
+                {locked ? <Lock size={22} color={colors.subtext} /> : done ? <Check size={26} color="white" strokeWidth={3} /> : <Play size={22} color="white" fill="white" />}
+              </button>
+              <div className="font-body text-xs font-700 mt-2 max-w-[110px] text-center" style={{ color: colors.subtext }}>{lesson.title}</div>
+            </div>
+          );
+        })}
+        <div className="flex flex-col items-center mt-4">
+          <div className="w-16 h-16 rounded-full flex items-center justify-center bg-[#FFD54B]"><Trophy size={26} color="white" /></div>
+          <div className="font-body text-xs font-700 mt-2" style={{ color: colors.subtext }}>Meta final</div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/*  LESSON SCREEN                                                       */
+/* ------------------------------------------------------------------ */
+const LessonScreen = ({ course, lesson, hearts, setHearts, onFinish, onExit }) => {
+  const { colors } = useTheme();
+  const [idx, setIdx] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [typed, setTyped] = useState("");
+  const [feedback, setFeedback] = useState(null);
+  const [correctCount, setCorrectCount] = useState(0);
+  const exercises = lesson.exercises;
+  const ex = exercises[idx];
+  const progressPct = Math.round((idx / exercises.length) * 100);
+
+  useEffect(() => { speak(ex.q); }, [idx]);
+
+  const checkAnswer = () => {
+    let isCorrect = false;
+    if (ex.type === "mcq") isCorrect = selected === ex.answer;
+    if (ex.type === "type") { const norm = typed.trim().toLowerCase(); isCorrect = ex.answers.some(a => a.toLowerCase() === norm); }
+    if (isCorrect) { setFeedback("correct"); setCorrectCount(c => c + 1); }
+    else { setFeedback("wrong"); setHearts(h => Math.max(0, h - 1)); }
+  };
+
+  const next = () => {
+    setFeedback(null); setSelected(null); setTyped("");
+    if (hearts <= 0 && feedback === "wrong") { onFinish(false, correctCount); return; }
+    if (idx + 1 >= exercises.length) onFinish(true, correctCount);
+    else setIdx(idx + 1);
+  };
+
+  const canCheck = ex.type === "mcq" ? selected !== null : typed.trim().length > 0;
+
+  return (
+    <div className="flex flex-col h-screen" style={{ backgroundColor: colors.bg }}>
+      <div className="px-4 py-4 flex items-center gap-3">
+        <button onClick={onExit}><X size={22} color={colors.subtext} /></button>
+        <div className="flex-1 h-3 rounded-full overflow-hidden" style={{ backgroundColor: colors.border }}>
+          <div className="h-full rounded-full transition-all" style={{ width: `${progressPct}%`, backgroundColor: course.color }} />
+        </div>
+        <div className="flex items-center gap-1"><Heart size={18} fill="#FF4B4B" color="#FF4B4B" /><span className="font-display font-700 text-sm" style={{ color: colors.text }}>{hearts}</span></div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-5 py-6">
+        <div className="font-body text-xs font-700 uppercase tracking-wide mb-2" style={{ color: course.color }}>
+          {ex.type === "mcq" ? "Elige la respuesta correcta" : "Escribe el comando"}
+        </div>
+        <div className="flex items-start gap-2 mb-6">
+          <h2 className="font-display font-700 text-xl flex-1" style={{ color: colors.text }}>{ex.q}</h2>
+          <SpeakButton text={ex.q} color={course.color} />
+        </div>
+
+        {ex.type === "mcq" && (
+          <div className="flex flex-col gap-3">
+            {ex.options.map((opt, i) => {
+              const isSelected = selected === i; const showResult = feedback !== null;
+              const isRight = showResult && i === ex.answer; const isWrongPick = showResult && isSelected && i !== ex.answer;
+              return (
+                <button key={i} disabled={feedback !== null} onClick={() => setSelected(i)}
+                  className="text-left px-4 py-3 rounded-xl border-2 font-body font-700 transition-all"
+                  style={{
+                    color: colors.text,
+                    borderColor: isRight ? "#33D17A" : isWrongPick ? "#FF4B4B" : isSelected ? colors.text : colors.border,
+                    backgroundColor: isRight ? "#33D17A22" : isWrongPick ? "#FF4B4B22" : isSelected ? colors.border : colors.card,
+                  }}>
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {ex.type === "type" && (
+          <div>
+            <input value={typed} onChange={(e) => setTyped(e.target.value)} disabled={feedback !== null} placeholder="escribe aquí..."
+              className="w-full font-mono text-[15px] px-4 py-3 rounded-xl border-2 outline-none"
+              style={{ borderColor: colors.border, backgroundColor: "#11151C", color: "#33D17A" }} />
+            {ex.hint && feedback === null && <div className="font-body text-xs mt-2" style={{ color: colors.subtext }}>💡 {ex.hint}</div>}
+          </div>
+        )}
+      </div>
+
+      <div className="px-5 py-4 border-t-2" style={{ backgroundColor: feedback === "correct" ? "#33D17A18" : feedback === "wrong" ? "#FF4B4B18" : "transparent", borderColor: feedback === "correct" ? "#33D17A" : feedback === "wrong" ? "#FF4B4B" : "transparent" }}>
+        {feedback && (
+          <div className="flex items-center gap-2 mb-3 font-display font-700" style={{ color: feedback === "correct" ? "#1CB854" : "#EA2B2B" }}>
+            {feedback === "correct" ? <Check size={20} /> : <X size={20} />}
+            {feedback === "correct" ? "¡Correcto!" : ex.type === "type" ? `Solución: ${ex.answers[0]}` : "Respuesta incorrecta"}
+          </div>
+        )}
+        <button onClick={feedback === null ? checkAnswer : next} disabled={feedback === null && !canCheck}
+          className="w-full py-3 rounded-xl font-display font-700 text-white disabled:opacity-40 transition-all"
+          style={{ backgroundColor: feedback === "wrong" ? "#FF4B4B" : "#33D17A" }}>
+          {feedback === null ? "Comprobar" : "Continuar"}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const LessonResult = ({ success, xpEarned, onContinue, courseColor }) => {
+  const { colors } = useTheme();
+  return (
+    <div className="flex flex-col items-center justify-center h-screen px-8 text-center pop-in" style={{ backgroundColor: colors.bg }}>
+      <div className="w-24 h-24 rounded-full flex items-center justify-center mb-6" style={{ backgroundColor: success ? courseColor + "22" : "#FF4B4B22" }}>
+        {success ? <Trophy size={44} color={courseColor} /> : <RotateCcw size={40} color="#FF4B4B" />}
+      </div>
+      <h2 className="font-display font-800 text-2xl mb-2" style={{ color: colors.text }}>{success ? "¡Lección completada!" : "Sin corazones"}</h2>
+      <p className="font-body mb-6" style={{ color: colors.subtext }}>{success ? "Sigue así, vas genial." : "Se te acabaron los corazones, pero puedes volver a intentarlo."}</p>
+      {success && (
+        <div className="flex gap-4 mb-8">
+          <div className="flex items-center gap-1 font-display font-700 text-[#7C5CFF]"><Gem size={18} fill="#7C5CFF" />+5</div>
+          <div className="flex items-center gap-1 font-display font-700" style={{ color: courseColor }}><Sparkles size={18} />+{xpEarned} XP</div>
+        </div>
+      )}
+      <button onClick={onContinue} className="w-full py-3 rounded-xl font-display font-700 text-white" style={{ backgroundColor: success ? courseColor : "#FF4B4B" }}>
+        {success ? "Continuar" : "Reintentar"}
+      </button>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/*  TERMINAL SCREEN                                                     */
+/* ------------------------------------------------------------------ */
+const TerminalScreen = ({ progress, setProgress, addXpGems }) => {
+  const { colors } = useTheme();
+  const [fs, setFs] = useState(makeInitialFS());
+  const [cwd, setCwd] = useState([]);
+  const [log, setLog] = useState([{ t: "out", text: "Bienvenido al simulador de terminal Linux. Escribe 'help' para ver comandos." }]);
+  const [input, setInput] = useState("");
+  const [cmdHistory, setCmdHistory] = useState([]);
+  const missionIndex = progress.missionsDone || 0;
+  const scrollRef = useRef(null);
+
+  useEffect(() => { scrollRef.current?.scrollTo(0, scrollRef.current.scrollHeight); }, [log]);
+
+  const submit = () => {
+    if (!input.trim()) return;
+    const promptLine = { t: "in", text: `~${cwd.length ? "/" + cwd.join("/") : ""} $ ${input}` };
+    const { output, newFs, newCwd } = runCommand(input, fs, cwd, cmdHistory);
+    setCmdHistory(h => [...h, input]);
+    if (output.some(o => o.t === "clear")) setLog([]); else setLog(l => [...l, promptLine, ...output]);
+    setFs(newFs); setCwd(newCwd); setInput("");
+    if (missionIndex < MISSIONS.length) {
+      const mission = MISSIONS[missionIndex];
+      if (mission.check(newFs, newCwd)) {
+        setProgress(p => ({ ...p, missionsDone: missionIndex + 1 }));
+        addXpGems(15, 3);
+        setLog(l => [...l, promptLine, ...output, { t: "mission", text: `✔ Misión completada: ${mission.desc}` }]);
+      }
+    }
+  };
+
+  const currentMission = MISSIONS[missionIndex];
+
+  const linuxsimCourse = COURSES.find(c => c.id === "linuxsim");
+
+  return (
+    <div className="pb-24 flex flex-col h-[calc(100vh-57px)] overflow-y-auto">
+      <ResourcesSection course={linuxsimCourse} />
+      <div className="px-4 py-3 border-b" style={{ backgroundColor: colors.card, borderColor: colors.border }}>
+        <div className="font-display font-700" style={{ color: colors.text }}>Simulador de terminal Linux</div>
+        {currentMission ? (
+          <div className="mt-2 flex items-start gap-2 rounded-xl px-3 py-2 border" style={{ backgroundColor: "#00B8D922", borderColor: "#00B8D955" }}>
+            <Star size={16} color="#00B8D9" className="mt-0.5 shrink-0" />
+            <div className="font-body text-sm" style={{ color: colors.text }}>Misión {missionIndex + 1}/{MISSIONS.length}: {currentMission.desc}</div>
+          </div>
+        ) : (
+          <div className="mt-2 flex items-center gap-2 rounded-xl px-3 py-2 border" style={{ backgroundColor: "#33D17A22", borderColor: "#33D17A55" }}>
+            <Trophy size={16} color="#33D17A" />
+            <div className="font-body text-sm" style={{ color: colors.text }}>¡Todas las misiones completadas! Sigue practicando libremente.</div>
+          </div>
+        )}
+      </div>
+      <div ref={scrollRef} className="flex-1 overflow-y-auto bg-[#11151C] px-4 py-3 font-mono text-[13px] leading-relaxed">
+        {log.map((l, i) => (
+          <div key={i} className={l.t === "in" ? "text-[#33D17A]" : l.t === "err" ? "text-[#FF6B6B]" : l.t === "mission" ? "text-[#FFD54B] font-bold mt-1 mb-1" : "text-[#D7D5C9] whitespace-pre-wrap"}>{l.text}</div>
+        ))}
+      </div>
+      <div className="bg-[#11151C] px-4 pb-4 pt-1 flex items-center gap-2 border-t border-[#232833]">
+        <span className="font-mono text-[#33D17A] text-sm">~{cwd.length ? "/" + cwd.join("/") : ""} $</span>
+        <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()}
+          autoCapitalize="none" autoCorrect="off" className="flex-1 bg-transparent outline-none font-mono text-[#F2F1E9] text-sm" placeholder="escribe un comando..." />
+      </div>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/*  PROFILE SCREEN                                                      */
+/* ------------------------------------------------------------------ */
+const ProfileScreen = ({ xp, streak, gems, progress, user, onChangeAvatar, onOpenOwnerPanel }) => {
+  const { colors } = useTheme();
+  const badges = COURSES.filter(c => {
+    if (c.isTerminalCourse) return (progress.missionsDone || 0) >= MISSIONS.length;
+    const done = progress[c.id] ? Object.values(progress[c.id]).filter(Boolean).length : 0;
+    return done === c.lessons.length;
+  });
+  return (
+    <div className="px-5 py-6 pb-24">
+      <div className="flex items-center gap-4 mb-4">
+        <div className="w-16 h-16 rounded-full flex items-center justify-center text-3xl" style={{ backgroundColor: "#33D17A22" }}>{user.avatar}</div>
+        <div>
+          <div className="font-display font-700 text-lg" style={{ color: colors.text }}>{user.name}</div>
+          <div className="font-body text-sm" style={{ color: colors.subtext }}>Sigue practicando cada día</div>
+        </div>
+      </div>
+      <div className="mb-6">
+        <div className="font-body text-xs font-700 mb-2" style={{ color: colors.subtext }}>Cambiar avatar</div>
+        <div className="grid grid-cols-6 gap-2">
+          {AVATARS.map((a) => (
+            <button key={a} onClick={() => onChangeAvatar(a)} className="aspect-square rounded-xl flex items-center justify-center text-xl border-2 transition-all"
+              style={{ borderColor: user.avatar === a ? "#33D17A" : colors.border, backgroundColor: user.avatar === a ? "#33D17A22" : colors.card }}>
+              {a}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-3 mb-8">
+        <div className="rounded-2xl border p-4 text-center" style={{ backgroundColor: colors.card, borderColor: colors.border }}>
+          <Flame size={24} color="#FF9600" className="mx-auto mb-1" fill="#FF9600" /><div className="font-display font-800 text-lg" style={{ color: colors.text }}>{streak}</div><div className="font-body text-xs" style={{ color: colors.subtext }}>Racha</div>
+        </div>
+        <div className="rounded-2xl border p-4 text-center" style={{ backgroundColor: colors.card, borderColor: colors.border }}>
+          <Gem size={24} color="#7C5CFF" className="mx-auto mb-1" fill="#7C5CFF" /><div className="font-display font-800 text-lg" style={{ color: colors.text }}>{gems}</div><div className="font-body text-xs" style={{ color: colors.subtext }}>Gemas</div>
+        </div>
+        <div className="rounded-2xl border p-4 text-center" style={{ backgroundColor: colors.card, borderColor: colors.border }}>
+          <Sparkles size={24} color="#33D17A" className="mx-auto mb-1" /><div className="font-display font-800 text-lg" style={{ color: colors.text }}>{xp}</div><div className="font-body text-xs" style={{ color: colors.subtext }}>XP total</div>
+        </div>
+      </div>
+      <div className="font-display font-700 mb-3" style={{ color: colors.text }}>Insignias</div>
+      <div className="grid grid-cols-2 gap-3">
+        {COURSES.map(c => {
+          const earned = badges.some(b => b.id === c.id); const { Icon } = c;
+          return (
+            <div key={c.id} className="rounded-2xl border p-4 flex flex-col items-center text-center" style={{ backgroundColor: earned ? c.color + "18" : colors.card, borderColor: earned ? "transparent" : colors.border, opacity: earned ? 1 : 0.5 }}>
+              <Icon size={26} color={earned ? c.color : colors.subtext} />
+              <div className="font-body font-700 text-xs mt-2" style={{ color: colors.text }}>{c.title}</div>
+              <div className="font-body text-[10px]" style={{ color: colors.subtext }}>{earned ? "Completado" : "Bloqueada"}</div>
+            </div>
+          );
+        })}
+      </div>
+      <button onClick={onOpenOwnerPanel} className="w-full mt-6 flex items-center justify-center gap-2 py-3 rounded-xl border font-body text-sm font-700" style={{ borderColor: colors.border, color: colors.subtext, backgroundColor: colors.card }}>
+        <KeyRound size={16} /> Panel del propietario
+      </button>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/*  OWNER SECURITY PANEL                                                */
+/* ------------------------------------------------------------------ */
+const SECURITY_ITEMS = [
+  { id: "https", label: "Servir la app solo por HTTPS" },
+  { id: "hash", label: "Contraseñas con hash (bcrypt/argon2), nunca en texto plano" },
+  { id: "backend-auth", label: "Autenticación real vía backend (Firebase/Supabase/Auth0)" },
+  { id: "2fa", label: "Verificación en dos pasos (2FA) disponible" },
+  { id: "rate-limit", label: "Límite de intentos de inicio de sesión (rate limiting)" },
+  { id: "deps", label: "Dependencias actualizadas y auditadas periódicamente" },
+  { id: "least-priv", label: "Principio de mínimo privilegio en accesos internos" },
+  { id: "logging", label: "Registro y monitoreo de actividad sospechosa" },
+  { id: "backups", label: "Copias de seguridad cifradas y probadas" },
+  { id: "input-val", label: "Validación de datos de entrada en formularios" },
+];
+
+const OwnerGate = ({ onUnlock, onCancel }) => {
+  const { colors } = useTheme();
+  const [code, setCode] = useState("");
+  const [error, setError] = useState(false);
+  const tryUnlock = () => {
+    if (code === "2580") { onUnlock(); } else { setError(true); }
+  };
+  return (
+    <div className="min-h-screen flex flex-col justify-center items-center px-6" style={{ backgroundColor: colors.bg }}>
+      <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4" style={{ backgroundColor: "#7C5CFF22" }}>
+        <KeyRound size={28} color="#7C5CFF" />
+      </div>
+      <h2 className="font-display font-700 text-xl mb-1" style={{ color: colors.text }}>Panel del propietario</h2>
+      <p className="font-body text-sm text-center mb-5 max-w-xs" style={{ color: colors.subtext }}>Introduce el código de acceso. Este bloqueo es solo de interfaz: cualquiera con el código fuente puede leerlo, no sustituye una autenticación real de servidor.</p>
+      <input value={code} onChange={(e) => { setCode(e.target.value); setError(false); }} type="password" placeholder="Código de acceso"
+        className="w-full max-w-xs px-4 py-3 rounded-xl border-2 outline-none font-body text-center mb-2"
+        style={{ borderColor: error ? "#FF4B4B" : colors.border, backgroundColor: colors.inputBg, color: colors.text }} />
+      {error && <div className="font-body text-xs text-[#FF4B4B] mb-3">Código incorrecto.</div>}
+      <button onClick={tryUnlock} className="w-full max-w-xs py-3 rounded-xl font-display font-700 text-white mb-2" style={{ backgroundColor: "#7C5CFF" }}>Entrar</button>
+      <button onClick={onCancel} className="font-body text-sm font-700" style={{ color: colors.subtext }}>Volver</button>
+    </div>
+  );
+};
+
+const SecurityPanel = ({ onBack }) => {
+  const { colors } = useTheme();
+  const [checklist, setChecklist] = useState({});
+  const [notes, setNotes] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const cl = await window.storage.get("security-checklist", true);
+        if (cl?.value) setChecklist(JSON.parse(cl.value));
+      } catch (e) { /* no checklist saved yet */ }
+      try {
+        const nt = await window.storage.get("security-notes", true);
+        if (nt?.value) setNotes(nt.value);
+      } catch (e) { /* no notes saved yet */ }
+      setLoading(false);
+    })();
+  }, []);
+
+  const toggleItem = async (id) => {
+    const updated = { ...checklist, [id]: !checklist[id] };
+    setChecklist(updated);
+    try { await window.storage.set("security-checklist", JSON.stringify(updated), true); } catch (e) { /* save failed, kept in memory */ }
+  };
+
+  const saveNotes = async () => {
+    setSaving(true);
+    try { await window.storage.set("security-notes", notes, true); } catch (e) { /* save failed */ }
+    setSaving(false);
+  };
+
+  const doneCount = Object.values(checklist).filter(Boolean).length;
+
+  return (
+    <div className="min-h-screen pb-10" style={{ backgroundColor: colors.bg }}>
+      <div className="px-4 py-4 flex items-center gap-3 border-b" style={{ borderColor: colors.border }}>
+        <button onClick={onBack} className="p-1"><ChevronLeft size={22} color={colors.text} /></button>
+        <div className="flex items-center gap-2"><ShieldAlert size={20} color="#7C5CFF" /><span className="font-display font-700" style={{ color: colors.text }}>Panel de seguridad</span></div>
+      </div>
+
+      <div className="px-5 py-4">
+        <div className="rounded-xl border px-4 py-3 mb-5" style={{ backgroundColor: "#7C5CFF14", borderColor: "#7C5CFF44" }}>
+          <p className="font-body text-xs leading-relaxed" style={{ color: colors.text }}>
+            Este panel no está conectado en vivo a este chat ni a ningún servidor: es un tablero local que guarda tu checklist y notas en el almacenamiento de este artefacto. Para mejorar la seguridad real del proyecto, vuelve a esta conversación (o abre una nueva) cada vez que quieras y pídeme los cambios — yo actualizo el código. Cualquiera con el enlace del artefacto puede ver este código fuente, así que no guardes aquí secretos reales (contraseñas, claves de API, tokens).
+          </p>
+        </div>
+
+        {loading ? (
+          <div className="flex items-center gap-2 py-8 justify-center"><Loader2 size={20} className="animate-spin" color={colors.subtext} /><span className="font-body text-sm" style={{ color: colors.subtext }}>Cargando panel...</span></div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2"><ClipboardList size={18} color="#7C5CFF" /><span className="font-display font-700 text-sm" style={{ color: colors.text }}>Checklist de seguridad</span></div>
+              <span className="font-body text-xs font-700" style={{ color: colors.subtext }}>{doneCount}/{SECURITY_ITEMS.length}</span>
+            </div>
+            <div className="flex flex-col gap-2 mb-6">
+              {SECURITY_ITEMS.map(item => (
+                <button key={item.id} onClick={() => toggleItem(item.id)} className="flex items-center gap-3 text-left px-3 py-3 rounded-xl border" style={{ backgroundColor: colors.card, borderColor: colors.border }}>
+                  <div className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 border-2" style={{ borderColor: checklist[item.id] ? "#33D17A" : colors.border, backgroundColor: checklist[item.id] ? "#33D17A" : "transparent" }}>
+                    {checklist[item.id] && <Check size={13} color="white" strokeWidth={3} />}
+                  </div>
+                  <span className="font-body text-sm" style={{ color: colors.text }}>{item.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 mb-2"><Wrench size={18} color="#7C5CFF" /><span className="font-display font-700 text-sm" style={{ color: colors.text }}>Notas / registro de cambios</span></div>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Ej: 2026-07-29 — pendiente mover autenticación a Supabase..."
+              rows={5}
+              className="w-full px-4 py-3 rounded-xl border-2 outline-none font-body text-sm resize-none"
+              style={{ borderColor: colors.border, backgroundColor: colors.inputBg, color: colors.text }}
+            />
+            <button onClick={saveNotes} disabled={saving} className="mt-3 flex items-center justify-center gap-2 w-full py-3 rounded-xl font-display font-700 text-white disabled:opacity-60" style={{ backgroundColor: "#7C5CFF" }}>
+              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Guardar notas
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/*  ROOT APP                                                            */
+/* ------------------------------------------------------------------ */
+export default function App() {
+  const [isDark, setIsDark] = useState(false);
+  const colors = isDark ? PALETTE.dark : PALETTE.light;
+  const toggleTheme = () => setIsDark(d => !d);
+
+  const [user, setUser] = useState(null);
+  const [screen, setScreen] = useState("home");
+  const [activeCourse, setActiveCourse] = useState(null);
+  const [activeLesson, setActiveLesson] = useState(null);
+  const [lessonResult, setLessonResult] = useState(null);
+
+  const [xp, setXp] = useState(0);
+  const [gems, setGems] = useState(20);
+  const [streak, setStreak] = useState(1);
+  const [hearts, setHearts] = useState(5);
+  const [progress, setProgress] = useState({});
+
+  const addXpGems = (xpAmt, gemAmt) => { setXp(x => x + xpAmt); setGems(g => g + gemAmt); };
+  const openCourse = (course) => { if (course.isTerminalCourse) { setScreen("terminal"); return; } setActiveCourse(course); setScreen("path"); };
+  const openLesson = (lesson) => { setActiveLesson(lesson); setHearts(5); setScreen("lesson"); };
+
+  const finishLesson = (success, correctCount) => {
+    const xpEarned = correctCount * 10 + (success ? 20 : 0);
+    if (success) {
+      setProgress(p => ({ ...p, [activeCourse.id]: { ...(p[activeCourse.id] || {}), [activeLesson.id]: true } }));
+      addXpGems(xpEarned, 5); setStreak(s => s + 1);
+    }
+    setLessonResult({ success, xp: xpEarned });
+  };
+
+  return (
+    <ThemeContext.Provider value={{ isDark, colors, toggleTheme }}>
+      <FontImport />
+      <div className="min-h-screen font-body" style={{ backgroundColor: colors.bg }}>
+        {!user ? (
+          <AuthScreen onAuth={setUser} />
+        ) : (
+          <>
+            {screen !== "lesson" && screen !== "ownerGate" && screen !== "owner" && !lessonResult && <TopStats streak={streak} gems={gems} hearts={hearts} user={user} />}
+            {screen === "home" && !lessonResult && <HomeScreen progress={progress} openCourse={openCourse} />}
+            {screen === "path" && activeCourse && !lessonResult && <PathScreen course={activeCourse} progress={progress} onBack={() => setScreen("home")} onOpenLesson={openLesson} />}
+            {screen === "lesson" && activeLesson && !lessonResult && (
+              <LessonScreen course={activeCourse} lesson={activeLesson} hearts={hearts} setHearts={setHearts} onFinish={finishLesson} onExit={() => setScreen("path")} />
+            )}
+            {lessonResult && (
+              <LessonResult success={lessonResult.success} xpEarned={lessonResult.xp} courseColor={activeCourse?.color || "#33D17A"}
+                onContinue={() => { const wasSuccess = lessonResult.success; setLessonResult(null); if (!wasSuccess) { setHearts(5); setScreen("lesson"); } else setScreen("path"); }} />
+            )}
+            {screen === "terminal" && !lessonResult && <TerminalScreen progress={progress} setProgress={setProgress} addXpGems={addXpGems} />}
+            {screen === "profile" && !lessonResult && <ProfileScreen xp={xp} streak={streak} gems={gems} progress={progress} user={user} onChangeAvatar={(a) => setUser(u => ({ ...u, avatar: a }))} onOpenOwnerPanel={() => setScreen("ownerGate")} />}
+            {screen === "ownerGate" && <OwnerGate onUnlock={() => setScreen("owner")} onCancel={() => setScreen("profile")} />}
+            {screen === "owner" && <SecurityPanel onBack={() => setScreen("profile")} />}
+            {!lessonResult && screen !== "lesson" && screen !== "ownerGate" && screen !== "owner" && <BottomNav screen={screen} setScreen={(s) => { setScreen(s); if (s === "home") setActiveCourse(null); }} />}
+          </>
+        )}
+      </div>
+    </ThemeContext.Provider>
+  );
+}
